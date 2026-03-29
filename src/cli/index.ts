@@ -242,13 +242,13 @@ program
   .description('Show version and check for updates')
   .action(async () => {
     console.log(`lat.md v${version} (${gitSha})`);
+    console.log(`Source: https://github.com/1st1/lat.md/tree/v${version}`);
     const latest = await fetchLatestVersion();
     if (latest && latest !== version) {
       console.log(`Latest: v${latest}  →  npm install -g lat.md@${latest}`);
     } else if (latest) {
       console.log(`Up to date (npm latest: v${latest})`);
     }
-    console.log(`Source: https://github.com/1st1/lat.md/tree/v${version}`);
   });
 
 await program.parseAsync();

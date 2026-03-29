@@ -2,7 +2,7 @@ import type { EmbeddingProvider } from './provider.js';
 
 const DEFAULT_MAX_BATCH = 2048;
 
-/** Conservative token estimate: ~2 chars per token (intentionally pessimistic for safety) */
+// Pessimistic estimate (2 chars/token) so batches stay safely under provider token limits.
 function estimateTokens(text: string): number {
   return Math.ceil(text.length / 2);
 }
@@ -16,12 +16,13 @@ function* makeBatches(
   let batchTokens = 0;
 
   for (const text of texts) {
-    const tokens = maxBatchTokens ? estimateTokens(text) : 0;
-    const wouldExceedCount = batch.length >= maxBatch;
-    const wouldExceedTokens =
-      maxBatchTokens != null && batchTokens + tokens > maxBatchTokens;
+    const tokens = maxBatchTokens != null ? estimateTokens(text) : 0;
 
-    if (batch.length > 0 && (wouldExceedCount || wouldExceedTokens)) {
+    if (
+      batch.length > 0 &&
+      (batch.length >= maxBatch ||
+        (maxBatchTokens != null && batchTokens + tokens > maxBatchTokens))
+    ) {
       yield batch;
       batch = [];
       batchTokens = 0;
