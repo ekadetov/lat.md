@@ -34,6 +34,39 @@ describe('detectProvider', () => {
   it('rejects unknown key', () => {
     expect(() => detectProvider('xyz_abc123')).toThrow(/Unrecognized/);
   });
+
+  // @lat: [[search#Provider Detection#Replay provider properties]]
+  it('replay key creates provider with correct name and apiBase, no auth header', () => {
+    const p = detectProvider('REPLAY_LAT_LLM_KEY::http://localhost:9999');
+    expect(p.name).toBe('replay');
+    expect(p.apiBase).toBe('http://localhost:9999');
+    expect(p.model).toBe('replay');
+    expect(p.dimensions).toBe(1536);
+    expect(p.headers('')).not.toHaveProperty('Authorization');
+  });
+
+  // @lat: [[search#Provider Detection#OpenAI provider properties]]
+  it('openai provider has correct apiBase, model, dimensions and auth header', () => {
+    const p = detectProvider('sk-abc123');
+    expect(p.apiBase).toBe('https://api.openai.com/v1');
+    expect(p.model).toBe('text-embedding-3-small');
+    expect(p.dimensions).toBe(1536);
+    expect(p.headers('sk-abc123')).toMatchObject({
+      Authorization: 'Bearer sk-abc123',
+      'Content-Type': 'application/json',
+    });
+  });
+
+  // @lat: [[search#Provider Detection#Vercel provider properties]]
+  it('vercel provider has correct apiBase, model and auth header', () => {
+    const p = detectProvider('vck_abc123');
+    expect(p.apiBase).toBe('https://ai-gateway.vercel.sh/v1');
+    expect(p.model).toBe('openai/text-embedding-3-small');
+    expect(p.dimensions).toBe(1536);
+    expect(p.headers('vck_abc123')).toMatchObject({
+      Authorization: 'Bearer vck_abc123',
+    });
+  });
 });
 
 // --- RAG functional tests ---

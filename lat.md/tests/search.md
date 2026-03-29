@@ -10,6 +10,18 @@ Tests in `tests/search.test.ts`.
 
 Unit tests (always run). Verify `detectProvider` correctly identifies OpenAI (`sk-`), Vercel (`vck_`), rejects Anthropic (`sk-ant-`) with a helpful message, and rejects unknown prefixes.
 
+### Replay provider properties
+
+Verify that a `REPLAY_LAT_LLM_KEY::<url>` key creates a replay provider with the correct name, apiBase pointing to the replay URL, and no Authorization header in `headers()`.
+
+### OpenAI provider properties
+
+Verify that an `sk-...` key returns a provider with `apiBase` pointing to OpenAI, model `text-embedding-3-small`, 1536 dimensions, and an Authorization header containing the key.
+
+### Vercel provider properties
+
+Verify that a `vck_...` key returns a provider with the Vercel AI Gateway `apiBase`, correct model, and an Authorization header containing the key.
+
 ## RAG Replay Tests
 
 Functional tests that exercise the full RAG pipeline using a replay server instead of a real embedding API.
