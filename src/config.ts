@@ -101,7 +101,9 @@ export function getEmbeddingConfig(): EmbeddingConfig {
   const api_base = process.env.LAT_EMBEDDING_API_BASE ?? base.api_base;
   const model = process.env.LAT_EMBEDDING_MODEL ?? base.model;
   const dimensionsRaw = process.env.LAT_EMBEDDING_DIMENSIONS;
-  const dimensions = dimensionsRaw ? parseInt(dimensionsRaw, 10) : base.dimensions;
+  const dimensions = dimensionsRaw
+    ? parseInt(dimensionsRaw, 10)
+    : base.dimensions;
 
   return { provider, api_base, model, dimensions };
 }

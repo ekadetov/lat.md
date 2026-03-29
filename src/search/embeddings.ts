@@ -15,7 +15,12 @@ export async function embed(
     const headers = provider.headers(key);
 
     if (provider.embed) {
-      const vecs = await provider.embed(provider.apiBase, provider.model, headers, batch);
+      const vecs = await provider.embed(
+        provider.apiBase,
+        provider.model,
+        headers,
+        batch,
+      );
       for (const v of vecs) results.push(v);
     } else {
       const resp = await fetch(`${provider.apiBase}/embeddings`, {
@@ -29,7 +34,9 @@ export async function embed(
 
       if (!resp.ok) {
         const body = await resp.text();
-        throw new Error(`Embedding API error (${resp.status}): ${body.slice(0, 200)}`);
+        throw new Error(
+          `Embedding API error (${resp.status}): ${body.slice(0, 200)}`,
+        );
       }
 
       const json = (await resp.json()) as {

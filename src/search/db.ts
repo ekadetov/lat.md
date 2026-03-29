@@ -31,7 +31,8 @@ export async function ensureSchema(
       const row = await db.execute(
         `SELECT value FROM meta WHERE key = 'embedding_dimensions'`,
       );
-      if (row.rows[0]) storedDimensions = parseInt(row.rows[0].value as string, 10);
+      if (row.rows[0])
+        storedDimensions = parseInt(row.rows[0].value as string, 10);
     } catch {
       // meta table doesn't exist yet (old schema) — treat as unknown
     }
@@ -50,7 +51,10 @@ export async function ensureSchema(
   return { rebuilt: false };
 }
 
-async function createTables(db: Client, provider: EmbeddingProvider): Promise<void> {
+async function createTables(
+  db: Client,
+  provider: EmbeddingProvider,
+): Promise<void> {
   await db.execute(
     `CREATE TABLE IF NOT EXISTS sections (
       id TEXT PRIMARY KEY,
@@ -76,7 +80,10 @@ async function createTables(db: Client, provider: EmbeddingProvider): Promise<vo
   );
 }
 
-async function upsertMeta(db: Client, provider: EmbeddingProvider): Promise<void> {
+async function upsertMeta(
+  db: Client,
+  provider: EmbeddingProvider,
+): Promise<void> {
   await db.execute({
     sql: `INSERT OR REPLACE INTO meta (key, value) VALUES ('embedding_dimensions', ?)`,
     args: [String(provider.dimensions)],

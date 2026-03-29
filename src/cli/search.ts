@@ -1,6 +1,6 @@
 import type { CmdContext, CmdResult, Styler } from '../context.js';
 import { openDb, ensureSchema, closeDb } from '../search/db.js';
-import { detectProvider } from '../search/provider.js';
+import { resolveProvider } from '../search/provider.js';
 import { indexSections, type IndexStats } from '../search/index.js';
 import { searchSections } from '../search/search.js';
 import {
@@ -28,21 +28,28 @@ async function withDb<T>(
   progress: IndexProgress | undefined,
   fn: (
     db: Awaited<ReturnType<typeof openDb>>,
-    provider: ReturnType<typeof detectProvider>,
+    provider: ReturnType<typeof resolveProvider>,
   ) => Promise<T>,
 ): Promise<T> {
-  const provider = detectProvider(key);
+  const { getEmbeddingConfig } = await import('../config.js');
+  const embeddingConfig = getEmbeddingConfig();
+  const provider = resolveProvider(embeddingConfig, key);
   const db = openDb(latDir);
 
   try {
-    await ensureSchema(db, provider.dimensions);
+    const { rebuilt } = await ensureSchema(db, provider);
+    if (rebuilt) {
+      process.stderr.write(
+        `Index rebuilt: provider dimensions changed to ${provider.dimensions}.\n`,
+      );
+    }
 
     const countResult = await db.execute('SELECT COUNT(*) as n FROM sections');
     const isEmpty = (countResult.rows[0].n as number) === 0;
 
-    progress?.beforeIndex?.(isEmpty);
+    progress?.beforeIndex?.(isEmpty || rebuilt);
     const stats = await indexSections(latDir, db, provider, key);
-    progress?.afterIndex?.(stats, isEmpty);
+    progress?.afterIndex?.(stats, isEmpty || rebuilt);
 
     return await fn(db, provider);
   } finally {
@@ -123,14 +130,23 @@ export async function searchCommand(
   opts: { limit: number; reindex?: boolean },
   progress?: IndexProgress,
 ): Promise<CmdResult> {
-  const { getLlmKey, getConfigPath } = await import('../config.js');
+  const { getLlmKey, getEmbeddingConfig, getConfigPath } =
+    await import('../config.js');
+  const embeddingConfig = getEmbeddingConfig();
+
   let key: string | undefined;
   try {
     key = getLlmKey();
   } catch (err) {
     return { output: (err as Error).message, isError: true };
   }
-  if (!key) {
+
+  // Only require a key when the resolved provider actually needs one.
+  // Ollama and custom keyless providers (no key, api_base set) don't need one.
+  const needsKey =
+    embeddingConfig.provider !== 'ollama' && !embeddingConfig.api_base && !key;
+
+  if (needsKey) {
     const s = ctx.styler;
     return {
       output:
@@ -145,12 +161,20 @@ export async function searchCommand(
     };
   }
 
+  const effectiveKey = key ?? '';
+
   if (!query) {
-    await runIndex(ctx.latDir, key, progress);
+    await runIndex(ctx.latDir, effectiveKey, progress);
     return { output: '' };
   }
 
-  const result = await runSearch(ctx.latDir, query, key, opts.limit, progress);
+  const result = await runSearch(
+    ctx.latDir,
+    query,
+    effectiveKey,
+    opts.limit,
+    progress,
+  );
 
   if (result.matches.length === 0) {
     return { output: 'No results found.' };

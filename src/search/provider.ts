@@ -118,7 +118,11 @@ export function resolveProvider(
           'Example: https://us-central1-aiplatform.googleapis.com/v1/projects/MY_PROJECT/locations/us-central1/publishers/google/models',
       );
     }
-    return makeVertexProvider(api_base, model ?? 'text-embedding-004', dimensions ?? 768);
+    return makeVertexProvider(
+      api_base,
+      model ?? 'text-embedding-004',
+      dimensions ?? 768,
+    );
   }
 
   if (api_base) {
@@ -128,7 +132,10 @@ export function resolveProvider(
       model: model ?? 'text-embedding-3-small',
       dimensions: dimensions ?? 1536,
       headers: key
-        ? (k) => ({ Authorization: `Bearer ${k}`, 'Content-Type': 'application/json' })
+        ? (k) => ({
+            Authorization: `Bearer ${k}`,
+            'Content-Type': 'application/json',
+          })
         : () => ({ 'Content-Type': 'application/json' }),
     };
   }
