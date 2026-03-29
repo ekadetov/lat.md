@@ -15,8 +15,16 @@ export function getConfigPath(): string {
 
 // ── Config read/write ───────────────────────────────────────────────
 
+export type EmbeddingConfig = {
+  provider?: string;
+  api_base?: string;
+  model?: string;
+  dimensions?: number;
+};
+
 export type LatConfig = {
   llm_key?: string;
+  embedding?: EmbeddingConfig;
 };
 
 export function readConfig(): LatConfig {
@@ -78,4 +86,22 @@ export function getLlmKey(): string | undefined {
   if (config.llm_key) return config.llm_key;
 
   return undefined;
+}
+
+/**
+ * Returns the embedding config from (in priority order):
+ *   LAT_EMBEDDING_* env vars → embedding block in config.json
+ * Returns {} if nothing is configured.
+ */
+export function getEmbeddingConfig(): EmbeddingConfig {
+  const config = readConfig();
+  const base = config.embedding ?? {};
+
+  const provider = process.env.LAT_EMBEDDING_PROVIDER ?? base.provider;
+  const api_base = process.env.LAT_EMBEDDING_API_BASE ?? base.api_base;
+  const model = process.env.LAT_EMBEDDING_MODEL ?? base.model;
+  const dimensionsRaw = process.env.LAT_EMBEDDING_DIMENSIONS;
+  const dimensions = dimensionsRaw ? parseInt(dimensionsRaw, 10) : base.dimensions;
+
+  return { provider, api_base, model, dimensions };
 }
