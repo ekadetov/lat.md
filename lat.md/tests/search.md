@@ -22,6 +22,34 @@ Verify that an `sk-...` key returns a provider with `apiBase` pointing to OpenAI
 
 Verify that a `vck_...` key returns a provider with the Vercel AI Gateway `apiBase`, correct model, and an Authorization header containing the key.
 
+## Provider Resolution
+
+Unit tests (always run). Verify `resolveProvider` correctly builds providers from `EmbeddingConfig` objects, with fallback to `detectProvider` for backward-compat key-prefix routing.
+
+### Ollama defaults
+
+Verify that `{ provider: 'ollama' }` resolves to a provider with name `'ollama'`, localhost apiBase, `nomic-embed-text` model, 768 dimensions, and no Authorization header.
+
+### Ollama custom config
+
+Verify that Ollama with explicit `api_base`, `model`, and `dimensions` uses those values instead of defaults.
+
+### Vertex provider
+
+Verify that `{ provider: 'vertex', api_base: '...' }` returns a provider with name `'vertex'`, an `embed` function defined, and an Authorization bearer header.
+
+### Vertex requires api_base
+
+Verify that `{ provider: 'vertex' }` without `api_base` throws an error mentioning `api_base`.
+
+### Custom OpenAI-compatible provider
+
+Verify that an `api_base` without a named provider returns a `'custom'` provider with no `embed` function (uses standard OpenAI-compatible path).
+
+### Falls back to key prefix detection
+
+Verify that an empty config falls back to `detectProvider(key)` — e.g. `sk-` prefix yields the OpenAI provider.
+
 ## RAG Replay Tests
 
 Functional tests that exercise the full RAG pipeline using a replay server instead of a real embedding API.

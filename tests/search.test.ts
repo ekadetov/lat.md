@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import {
   detectProvider,
+  resolveProvider,
   type EmbeddingProvider,
 } from '../src/search/provider.js';
 import { openDb, ensureSchema, closeDb } from '../src/search/db.js';
@@ -66,6 +67,70 @@ describe('detectProvider', () => {
     expect(p.headers('vck_abc123')).toMatchObject({
       Authorization: 'Bearer vck_abc123',
     });
+  });
+});
+
+// @lat: [[search#Provider Resolution]]
+describe('resolveProvider', () => {
+  // @lat: [[search#Provider Resolution#Ollama defaults]]
+  it('resolves ollama preset with defaults', () => {
+    const p = resolveProvider({ provider: 'ollama' }, '');
+    expect(p.name).toBe('ollama');
+    expect(p.apiBase).toBe('http://localhost:11434/v1');
+    expect(p.model).toBe('nomic-embed-text');
+    expect(p.dimensions).toBe(768);
+    expect(p.headers('')).not.toHaveProperty('Authorization');
+  });
+
+  // @lat: [[search#Provider Resolution#Ollama custom config]]
+  it('resolves ollama with custom apiBase, model, and dimensions', () => {
+    const p = resolveProvider(
+      { provider: 'ollama', api_base: 'http://gpu:11434/v1', model: 'bge-m3', dimensions: 1024 },
+      '',
+    );
+    expect(p.apiBase).toBe('http://gpu:11434/v1');
+    expect(p.model).toBe('bge-m3');
+    expect(p.dimensions).toBe(1024);
+  });
+
+  // @lat: [[search#Provider Resolution#Vertex provider]]
+  it('resolves vertex preset with embed function and auth header', () => {
+    const p = resolveProvider(
+      {
+        provider: 'vertex',
+        api_base:
+          'https://us-central1-aiplatform.googleapis.com/v1/projects/my-proj/locations/us-central1/publishers/google/models',
+      },
+      'token123',
+    );
+    expect(p.name).toBe('vertex');
+    expect(p.embed).toBeDefined();
+    expect(p.headers('token123').Authorization).toBe('Bearer token123');
+  });
+
+  // @lat: [[search#Provider Resolution#Vertex requires api_base]]
+  it('resolves vertex throws when api_base is missing', () => {
+    expect(() => resolveProvider({ provider: 'vertex' }, 'tok')).toThrow(/api_base/);
+  });
+
+  // @lat: [[search#Provider Resolution#Custom OpenAI-compatible provider]]
+  it('resolves generic api_base as custom provider without embed function', () => {
+    const p = resolveProvider(
+      {
+        api_base: 'https://api.together.xyz/v1',
+        model: 'togethercomputer/m2-bert-80M-2k-retrieval',
+        dimensions: 768,
+      },
+      'tok_abc',
+    );
+    expect(p.name).toBe('custom');
+    expect(p.embed).toBeUndefined();
+  });
+
+  // @lat: [[search#Provider Resolution#Falls back to key prefix detection]]
+  it('falls back to detectProvider when no embedding config is set', () => {
+    const p = resolveProvider({}, 'sk-abc123');
+    expect(p.name).toBe('openai');
   });
 });
 
