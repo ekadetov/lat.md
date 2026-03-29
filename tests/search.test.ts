@@ -124,7 +124,7 @@ describe.skipIf(!canRun)('search (rag)', () => {
     });
 
     db = openDb(latDir);
-    await ensureSchema(db, provider.dimensions);
+    await ensureSchema(db, provider);
   });
 
   afterAll(async () => {

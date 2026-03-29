@@ -4,6 +4,15 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { openDb, ensureSchema, closeDb } from '../src/search/db.js';
+import type { EmbeddingProvider } from '../src/search/provider.js';
+
+const fakeProvider = (dimensions: number): EmbeddingProvider => ({
+  name: 'test',
+  apiBase: 'http://test',
+  model: 'test-model',
+  dimensions,
+  headers: () => ({}),
+});
 
 let tmp: string;
 let latDir: string;
@@ -34,7 +43,7 @@ describe('openDb', () => {
 describe('ensureSchema', () => {
   it('creates the sections table with all required columns', async () => {
     const db = openDb(latDir);
-    await ensureSchema(db, 1536);
+    await ensureSchema(db, fakeProvider(1536));
 
     const result = await db.execute(`SELECT name FROM pragma_table_info('sections')`);
     const cols = result.rows.map((r) => r.name as string);
@@ -51,7 +60,7 @@ describe('ensureSchema', () => {
 
   it('creates the meta table', async () => {
     const db = openDb(latDir);
-    await ensureSchema(db, 1536);
+    await ensureSchema(db, fakeProvider(1536));
 
     const result = await db.execute(
       `SELECT name FROM sqlite_master WHERE type='table' AND name='meta'`,
@@ -63,7 +72,7 @@ describe('ensureSchema', () => {
 
   it('creates the sections_vec_idx index', async () => {
     const db = openDb(latDir);
-    await ensureSchema(db, 1536);
+    await ensureSchema(db, fakeProvider(1536));
 
     const result = await db.execute(
       `SELECT name FROM sqlite_master WHERE type='index' AND name='sections_vec_idx'`,
@@ -75,14 +84,14 @@ describe('ensureSchema', () => {
 
   it('is idempotent — calling twice does not throw', async () => {
     const db = openDb(latDir);
-    await ensureSchema(db, 1536);
-    await expect(ensureSchema(db, 1536)).resolves.toBeUndefined();
+    await ensureSchema(db, fakeProvider(1536));
+    await expect(ensureSchema(db, fakeProvider(1536))).resolves.toBeDefined();
     await closeDb(db);
   });
 
   it('bakes the dimensions value into the F32_BLOB column DDL', async () => {
     const db = openDb(latDir);
-    await ensureSchema(db, 768);
+    await ensureSchema(db, fakeProvider(768));
 
     const result = await db.execute(
       `SELECT sql FROM sqlite_master WHERE type='table' AND name='sections'`,
@@ -92,12 +101,27 @@ describe('ensureSchema', () => {
 
     await closeDb(db);
   });
+
+  it('returns { rebuilt: false } on first creation', async () => {
+    const db = openDb(latDir);
+    const result = await ensureSchema(db, fakeProvider(1536));
+    expect(result.rebuilt).toBe(false);
+    await closeDb(db);
+  });
+
+  it('returns { rebuilt: true } when dimensions change', async () => {
+    const db = openDb(latDir);
+    await ensureSchema(db, fakeProvider(1536));
+    const result = await ensureSchema(db, fakeProvider(768));
+    expect(result.rebuilt).toBe(true);
+    await closeDb(db);
+  });
 });
 
 describe('closeDb', () => {
   it('resolves without error', async () => {
     const db = openDb(latDir);
-    await ensureSchema(db, 1536);
+    await ensureSchema(db, fakeProvider(1536));
     await expect(closeDb(db)).resolves.toBeUndefined();
   });
 });
