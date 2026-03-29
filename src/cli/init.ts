@@ -1061,15 +1061,34 @@ async function setupLlmKey(
       ') that lets agents find',
   );
   console.log(
-    '  relevant documentation by meaning, not just keywords. This requires an',
+    '  relevant documentation by meaning, not just keywords. Supported providers:',
   );
   console.log(
-    '  embedding API key (OpenAI or Vercel AI Gateway). Without it, agents can still',
+    '    • OpenAI (' +
+      chalk.dim('sk-...') +
+      ') or Vercel AI Gateway (' +
+      chalk.dim('vck_...') +
+      ')',
   );
   console.log(
-    '  use ' +
+    '    • Ollama (no key — set ' +
+      chalk.cyan('LAT_EMBEDDING_PROVIDER=ollama') +
+      ' in your shell)',
+  );
+  console.log(
+    '    • Any OpenAI-compatible API (set ' +
+      chalk.cyan('LAT_EMBEDDING_API_BASE') +
+      ')',
+  );
+  console.log(
+    '    • Vertex AI / Gemini (set ' +
+      chalk.cyan('LAT_EMBEDDING_PROVIDER=vertex') +
+      ')',
+  );
+  console.log(
+    '  Without any provider, agents can still use ' +
       chalk.cyan('lat locate') +
-      ' for exact lookups, but will miss semantic matches.',
+      ' for exact lookups.',
   );
   console.log('');
 
@@ -1090,7 +1109,12 @@ async function setupLlmKey(
       ' env var later.',
   );
   console.log(
-    '  Supported: OpenAI (' +
+    '  For Ollama or other providers, set ' +
+      chalk.cyan('LAT_EMBEDDING_PROVIDER') +
+      ' and skip this step.',
+  );
+  console.log(
+    '  Supported keys: OpenAI (' +
       chalk.dim('sk-...') +
       ') or Vercel AI Gateway (' +
       chalk.dim('vck_...') +
