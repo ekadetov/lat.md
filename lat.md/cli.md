@@ -235,11 +235,16 @@ Implementation: [[src/cli/init.ts]], checklist menu in [[src/cli/checklist-menu.
 
 User-level configuration is stored in `~/.config/lat/config.json` (XDG Base Directory on Linux/macOS, `%APPDATA%\lat\config.json` on Windows). The `XDG_CONFIG_HOME` env var is respected if set.
 
-Currently supports one field:
+Supports the following fields:
 
 - `llm_key` — embedding API key for semantic search, used when `LAT_LLM_KEY` env var is not set
+- `embedding` — optional block to configure the embedding provider (all fields optional):
+  - `provider` — `"ollama"`, `"vertex"`, or any string label for a custom provider
+  - `api_base` — base URL of the embedding API (e.g. `"http://localhost:11434/v1"`)
+  - `model` — model name (e.g. `"nomic-embed-text"`)
+  - `dimensions` — embedding vector dimensions (e.g. `768`)
 
-Key resolution order: `LAT_LLM_KEY` > `LAT_LLM_KEY_FILE` > `LAT_LLM_KEY_HELPER` > config file `llm_key`. This applies everywhere: `lat search`, `lat check`, and the MCP `lat_search` tool.
+Key resolution order: `LAT_LLM_KEY` > `LAT_LLM_KEY_FILE` > `LAT_LLM_KEY_HELPER` > config file `llm_key`. Embedding config resolution: `LAT_EMBEDDING_*` env vars > `embedding` block in config file. This applies everywhere: `lat search`, `lat check`, and the MCP `lat_search` tool.
 
 Implementation: [[src/config.ts]]
 
@@ -317,12 +322,21 @@ Requires an LLM key resolved by [[src/config.ts#getLlmKey]] in priority order:
 3. `LAT_LLM_KEY_HELPER` env var — shell command that prints the key to stdout (10 s timeout)
 4. `llm_key` from config file (see [[cli#Configuration File]])
 
-Provider is auto-detected from the resolved key prefix:
+Provider is resolved by `resolveProvider(embeddingConfig, key)` using (in priority order):
 
-- `sk-...` — OpenAI (uses `text-embedding-3-small`, 1536 dims)
-- `vck_...` — Vercel AI Gateway (uses `openai/text-embedding-3-small`, 1536 dims)
-- `sk-ant-...` — Anthropic (not supported, errors with guidance)
-- `REPLAY_LAT_LLM_KEY::<url>` — test-only replay server for offline testing
+1. `LAT_EMBEDDING_PROVIDER=ollama` or `embedding.provider=ollama` in config — Ollama preset (no auth, localhost by default)
+2. `LAT_EMBEDDING_PROVIDER=vertex` — Vertex AI / Gemini (requires `LAT_EMBEDDING_API_BASE`)
+3. `LAT_EMBEDDING_API_BASE` set — generic OpenAI-compatible provider at that URL
+4. Key prefix fallback (backward-compatible): `sk-...` → OpenAI, `vck_...` → Vercel AI Gateway, `sk-ant-...` → error with guidance
+
+| Env var | Config field | Description |
+|---|---|---|
+| `LAT_EMBEDDING_PROVIDER` | `embedding.provider` | `ollama`, `vertex`, or any name |
+| `LAT_EMBEDDING_API_BASE` | `embedding.api_base` | Full base URL of the embedding API |
+| `LAT_EMBEDDING_MODEL` | `embedding.model` | Model name override |
+| `LAT_EMBEDDING_DIMENSIONS` | `embedding.dimensions` | Embedding vector dimensions |
+
+When dimensions change across provider switches, the vector index is automatically rebuilt (existing embeddings are dropped and re-indexed on next run).
 
 Implementation: [[src/search/provider.ts]], [[src/config.ts]]
 
