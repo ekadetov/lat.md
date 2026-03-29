@@ -50,6 +50,26 @@ Verify that an `api_base` without a named provider returns a `'custom'` provider
 
 Verify that an empty config falls back to `detectProvider(key)` — e.g. `sk-` prefix yields the OpenAI provider.
 
+### Vertex provider sets maxBatchTokens
+
+Verify that the Vertex provider has `maxBatchTokens` defined, since `text-embedding-004` enforces a 20k token-per-request limit.
+
+## Embedding Batching
+
+Unit tests for the `embed()` function's batching logic in `src/search/embeddings.ts`. Uses a mock provider that records each batch received.
+
+### Splits by item count
+
+Verify that texts exceeding `maxBatch` are spread across multiple requests, each containing at most `maxBatch` items.
+
+### Splits by token budget
+
+Verify that texts whose combined estimated token count would exceed `maxBatchTokens` are split into smaller batches, even when under the `maxBatch` item count.
+
+### Token limit absent uses only item count
+
+Verify that when `maxBatchTokens` is undefined, batching uses only `maxBatch` item count regardless of text length.
+
 ## RAG Replay Tests
 
 Functional tests that exercise the full RAG pipeline using a replay server instead of a real embedding API.

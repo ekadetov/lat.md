@@ -1,6 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gitSha } from './build-info.js';
+
+export { gitSha };
 
 /** Walk up from this file to find the nearest package.json version. */
 export function getLocalVersion(): string {

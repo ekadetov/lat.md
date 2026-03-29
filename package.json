@@ -28,7 +28,7 @@
     "templates"
   ],
   "scripts": {
-    "build": "tsc",
+    "build": "node scripts/gen-build-info.mjs && tsc",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",

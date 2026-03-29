@@ -2,6 +2,38 @@ import type { EmbeddingProvider } from './provider.js';
 
 const DEFAULT_MAX_BATCH = 2048;
 
+/** Conservative token estimate: ~2 chars per token (intentionally pessimistic for safety) */
+function estimateTokens(text: string): number {
+  return Math.ceil(text.length / 2);
+}
+
+function* makeBatches(
+  texts: string[],
+  maxBatch: number,
+  maxBatchTokens: number | undefined,
+): Generator<string[]> {
+  let batch: string[] = [];
+  let batchTokens = 0;
+
+  for (const text of texts) {
+    const tokens = maxBatchTokens ? estimateTokens(text) : 0;
+    const wouldExceedCount = batch.length >= maxBatch;
+    const wouldExceedTokens =
+      maxBatchTokens != null && batchTokens + tokens > maxBatchTokens;
+
+    if (batch.length > 0 && (wouldExceedCount || wouldExceedTokens)) {
+      yield batch;
+      batch = [];
+      batchTokens = 0;
+    }
+
+    batch.push(text);
+    batchTokens += tokens;
+  }
+
+  if (batch.length > 0) yield batch;
+}
+
 export async function embed(
   texts: string[],
   provider: EmbeddingProvider,
@@ -10,8 +42,7 @@ export async function embed(
   const maxBatch = provider.maxBatch ?? DEFAULT_MAX_BATCH;
   const results: number[][] = [];
 
-  for (let i = 0; i < texts.length; i += maxBatch) {
-    const batch = texts.slice(i, i + maxBatch);
+  for (const batch of makeBatches(texts, maxBatch, provider.maxBatchTokens)) {
     const headers = provider.headers(key);
 
     if (provider.embed) {

@@ -5,25 +5,11 @@ if (!process.argv.includes('--verbose')) {
   process.noDeprecation = true;
 }
 
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { existsSync } from 'node:fs';
 import { Command } from 'commander';
 import { resolveContext } from './context.js';
 import type { CmdResult } from '../context.js';
-
-function findPackageJson(): string {
-  let dir = dirname(fileURLToPath(import.meta.url));
-  while (true) {
-    const candidate = join(dir, 'package.json');
-    try {
-      return JSON.parse(readFileSync(candidate, 'utf-8')).version;
-    } catch {}
-    const parent = dirname(dir);
-    if (parent === dir) return '0.0.0';
-    dir = parent;
-  }
-}
+import { getLocalVersion, fetchLatestVersion, gitSha } from '../version.js';
 
 function handleResult(result: CmdResult): void {
   if (result.isError) {
@@ -33,7 +19,7 @@ function handleResult(result: CmdResult): void {
   if (result.output) console.log(result.output);
 }
 
-const version = findPackageJson();
+const version = getLocalVersion();
 
 const program = new Command();
 
@@ -249,6 +235,20 @@ program
     const configPath = getConfigPath();
     const exists = existsSync(configPath);
     console.log(`Config file: ${configPath}${exists ? '' : ' (not found)'}`);
+  });
+
+program
+  .command('version')
+  .description('Show version and check for updates')
+  .action(async () => {
+    console.log(`lat.md v${version} (${gitSha})`);
+    const latest = await fetchLatestVersion();
+    if (latest && latest !== version) {
+      console.log(`Latest: v${latest}  →  npm install -g lat.md@${latest}`);
+    } else if (latest) {
+      console.log(`Up to date (npm latest: v${latest})`);
+    }
+    console.log(`Source: https://github.com/1st1/lat.md/tree/v${version}`);
   });
 
 await program.parseAsync();

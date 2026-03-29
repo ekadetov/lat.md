@@ -7,6 +7,7 @@ import {
   resolveProvider,
   type EmbeddingProvider,
 } from '../src/search/provider.js';
+import { embed } from '../src/search/embeddings.js';
 import { openDb, ensureSchema, closeDb } from '../src/search/db.js';
 import { indexSections } from '../src/search/index.js';
 import { searchSections } from '../src/search/search.js';
@@ -131,6 +132,77 @@ describe('resolveProvider', () => {
   it('falls back to detectProvider when no embedding config is set', () => {
     const p = resolveProvider({}, 'sk-abc123');
     expect(p.name).toBe('openai');
+  });
+
+  // @lat: [[search#Provider Resolution#Vertex provider sets maxBatchTokens]]
+  it('vertex provider has maxBatchTokens defined', () => {
+    const p = resolveProvider(
+      {
+        provider: 'vertex',
+        api_base:
+          'https://us-central1-aiplatform.googleapis.com/v1/projects/my-proj/locations/us-central1/publishers/google/models',
+      },
+      'token123',
+    );
+    expect(p.maxBatchTokens).toBeDefined();
+    expect(p.maxBatchTokens).toBeLessThanOrEqual(20000);
+  });
+});
+
+// --- Embedding batching tests ---
+
+function makeMockProvider(overrides: Partial<EmbeddingProvider> = {}): {
+  provider: EmbeddingProvider;
+  batches: string[][];
+} {
+  const batches: string[][] = [];
+  const provider: EmbeddingProvider = {
+    name: 'mock',
+    apiBase: '',
+    model: 'mock',
+    dimensions: 3,
+    headers: () => ({}),
+    embed: async (_base, _model, _headers, texts) => {
+      batches.push([...texts]);
+      return texts.map(() => [0, 0, 0]);
+    },
+    ...overrides,
+  };
+  return { provider, batches };
+}
+
+// @lat: [[search#Embedding Batching]]
+describe('embed batching', () => {
+  // @lat: [[search#Embedding Batching#Splits by item count]]
+  it('splits by item count when maxBatch is set', async () => {
+    const { provider, batches } = makeMockProvider({ maxBatch: 2 });
+    await embed(['a', 'b', 'c', 'd', 'e'], provider, '');
+    expect(batches).toHaveLength(3);
+    expect(batches[0]).toHaveLength(2);
+    expect(batches[1]).toHaveLength(2);
+    expect(batches[2]).toHaveLength(1);
+  });
+
+  // @lat: [[search#Embedding Batching#Splits by token budget]]
+  it('splits by token budget when maxBatchTokens is set', async () => {
+    // 40 chars / 2 = 20 tokens each; budget 50 → max 2 per batch before overflow
+    const text = 'x'.repeat(40);
+    const { provider, batches } = makeMockProvider({ maxBatch: 100, maxBatchTokens: 50 });
+    await embed([text, text, text, text, text], provider, '');
+    expect(batches).toHaveLength(3);
+    expect(batches[0]).toHaveLength(2);
+    expect(batches[1]).toHaveLength(2);
+    expect(batches[2]).toHaveLength(1);
+  });
+
+  // @lat: [[search#Embedding Batching#Token limit absent uses only item count]]
+  it('uses only item count when maxBatchTokens is undefined', async () => {
+    const longText = 'x'.repeat(10000);
+    const { provider, batches } = makeMockProvider({ maxBatch: 3 });
+    await embed([longText, longText, longText, longText], provider, '');
+    expect(batches).toHaveLength(2);
+    expect(batches[0]).toHaveLength(3);
+    expect(batches[1]).toHaveLength(1);
   });
 });
 

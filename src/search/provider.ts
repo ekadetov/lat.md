@@ -15,6 +15,8 @@ export type EmbeddingProvider = {
   ) => Promise<number[][]>;
   /** Max texts per batch (default 2048) */
   maxBatch?: number;
+  /** Max total estimated tokens per batch */
+  maxBatchTokens?: number;
 };
 
 const openai: EmbeddingProvider = {
@@ -94,6 +96,7 @@ export function makeVertexProvider(
     }),
     embed: vertexEmbed,
     maxBatch: 250,
+    maxBatchTokens: 18000,
   };
 }
 
